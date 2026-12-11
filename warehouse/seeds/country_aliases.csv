@@ -1,0 +1,53 @@
+raw_country,raw_province,country,province,reason
+Mainland China,,China,,renamed
+Hong Kong,,China,Hong Kong,territory folded into its country
+Hong Kong SAR,,China,Hong Kong,territory folded into its country
+Macau,,China,Macau,territory folded into its country
+Macao SAR,,China,Macau,territory folded into its country
+Taiwan,,Taiwan*,(none),renamed
+Taipei and environs,,Taiwan*,(none),renamed
+South Korea,,"Korea, South",,renamed
+Republic of Korea,,"Korea, South",,renamed
+Iran (Islamic Republic of),,Iran,,renamed
+Russian Federation,,Russia,,renamed
+Viet Nam,,Vietnam,,renamed
+Republic of Moldova,,Moldova,,renamed
+Republic of Ireland,,Ireland,,renamed
+Czech Republic,,Czechia,,renamed
+"Bahamas, The",,Bahamas,,renamed
+The Bahamas,,Bahamas,,renamed
+"Gambia, The",,Gambia,,renamed
+The Gambia,,Gambia,,renamed
+Cape Verde,,Cabo Verde,,renamed
+East Timor,,Timor-Leste,,renamed
+Ivory Coast,,Cote d'Ivoire,,renamed
+Vatican City,,Holy See,,renamed
+Palestine,,West Bank and Gaza,,renamed
+occupied Palestinian territory,,West Bank and Gaza,,renamed
+Republic of the Congo,,Congo (Brazzaville),,renamed
+North Ireland,,United Kingdom,Northern Ireland,territory folded into its country
+Aruba,,Netherlands,Aruba,territory folded into its country
+Curacao,,Netherlands,Curacao,territory folded into its country
+Cayman Islands,,United Kingdom,Cayman Islands,territory folded into its country
+Channel Islands,,United Kingdom,Channel Islands,territory folded into its country
+Guernsey,,United Kingdom,Guernsey,territory folded into its country
+Jersey,,United Kingdom,Jersey,territory folded into its country
+Gibraltar,,United Kingdom,Gibraltar,territory folded into its country
+Faroe Islands,,Denmark,Faroe Islands,territory folded into its country
+Greenland,,Denmark,Greenland,territory folded into its country
+French Guiana,,France,French Guiana,territory folded into its country
+Guadeloupe,,France,Guadeloupe,territory folded into its country
+Martinique,,France,Martinique,territory folded into its country
+Mayotte,,France,Mayotte,territory folded into its country
+Reunion,,France,Reunion,territory folded into its country
+Saint Barthelemy,,France,Saint Barthelemy,territory folded into its country
+Saint Martin,,France,St Martin,territory folded into its country
+St. Martin,,France,St Martin,territory folded into its country
+Guam,,US,Guam,territory folded into its country
+Puerto Rico,,US,Puerto Rico,territory folded into its country
+Cruise Ship,,Diamond Princess,(none),ship given its own name
+Others,,Diamond Princess,(none),ship given its own name
+US,"Virgin Islands, U.S.",US,Virgin Islands,renamed
+US,United States Virgin Islands,US,Virgin Islands,renamed
+US,Grand Princess Cruise Ship,US,Grand Princess,renamed
+France,Fench Guiana,France,French Guiana,misspelling corrected

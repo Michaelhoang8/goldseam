@@ -1,0 +1,55 @@
+name: pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Loader tests
+        run: python -m pytest -q tests/test_load.py
+      - name: Land, load, build and test the warehouse, export the console data
+        run: python -m goldseam.run
+      - name: Checks on the finished warehouse
+        run: python -m pytest -q tests/test_warehouse.py
+      - name: Run the pipeline again (nothing should reload)
+        run: |
+          python -m goldseam.run --no-export > second_run.json
+          python -c "import json,sys; r=json.load(open('second_run.json')); sys.exit(0 if r['files_loaded']==0 and r['files_unchanged']==1143 else 'files reloaded on a second run')"
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: site
+          name: github-pages-${{ github.run_attempt }}
+
+  pages:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}

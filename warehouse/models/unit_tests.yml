@@ -1,0 +1,88 @@
+version: 2
+
+unit_tests:
+  - name: timestamps_in_every_layout_are_read
+    description: Each of the five timestamp layouts the files used parses to the same instant.
+    model: stg_daily_reports
+    given:
+      - input: source('raw', 'daily_reports')
+        rows:
+          - {report_date: 2020-03-22, source_row: 1, country_region: A, last_update: "3/22/2020 23:45", confirmed: "1"}
+          - {report_date: 2020-03-22, source_row: 2, country_region: A, last_update: "3/22/20 23:45", confirmed: "1"}
+          - {report_date: 2020-03-22, source_row: 3, country_region: A, last_update: "2020-03-22T23:45:00", confirmed: "1"}
+          - {report_date: 2020-03-22, source_row: 4, country_region: A, last_update: "2020-03-22 23:45:00", confirmed: "1"}
+          - {report_date: 2020-03-22, source_row: 5, country_region: A, last_update: "2020-03-22 23:45", confirmed: "1"}
+      - input: ref('country_aliases')
+        rows:
+          - {raw_country: X, raw_province: null, country: Y, province: null, reason: renamed}
+    expect:
+      rows:
+        - {source_row: 1, last_updated_at: "2020-03-22 23:45:00", timestamp_format: "m/d/yyyy h:mm"}
+        - {source_row: 2, last_updated_at: "2020-03-22 23:45:00", timestamp_format: "m/d/yy h:mm"}
+        - {source_row: 3, last_updated_at: "2020-03-22 23:45:00", timestamp_format: "iso T"}
+        - {source_row: 4, last_updated_at: "2020-03-22 23:45:00", timestamp_format: "iso seconds"}
+        - {source_row: 5, last_updated_at: "2020-03-22 23:45:00", timestamp_format: "iso minutes"}
+
+  - name: old_names_map_to_final_names
+    description: >
+      Country aliases apply, a territory moves under its country, "(none)" clears the
+      province, a province that repeats the country is dropped, stray spaces and the
+      word "None" are cleaned, and negative counts are refused.
+    model: stg_daily_reports
+    given:
+      - input: source('raw', 'daily_reports')
+        rows:
+          - {report_date: 2020-02-01, source_row: 1, country_region: Mainland China, province_state: Hubei, confirmed: "5"}
+          - {report_date: 2020-02-01, source_row: 2, country_region: Reunion, province_state: null, confirmed: "5"}
+          - {report_date: 2020-02-01, source_row: 3, country_region: Others, province_state: Diamond Princess cruise ship, confirmed: "5"}
+          - {report_date: 2020-02-01, source_row: 4, country_region: Taiwan, province_state: Taiwan, confirmed: "5"}
+          - {report_date: 2020-02-01, source_row: 5, country_region: " Azerbaijan", province_state: None, confirmed: "-1"}
+      - input: ref('country_aliases')
+        rows:
+          - {raw_country: Mainland China, raw_province: null, country: China, province: null, reason: renamed}
+          - {raw_country: Reunion, raw_province: null, country: France, province: Reunion, reason: territory folded into its country}
+          - {raw_country: Others, raw_province: null, country: Diamond Princess, province: "(none)", reason: ship given its own name}
+          - {raw_country: Taiwan, raw_province: null, country: Taiwan*, province: "(none)", reason: renamed}
+    expect:
+      rows:
+        - {source_row: 1, country: China, province: Hubei, location_key: "China|Hubei|", confirmed: 5, had_negative_count: false}
+        - {source_row: 2, country: France, province: Reunion, location_key: "France|Reunion|", confirmed: 5, had_negative_count: false}
+        - {source_row: 3, country: Diamond Princess, province: null, location_key: "Diamond Princess||", confirmed: 5, had_negative_count: false}
+        - {source_row: 4, country: Taiwan*, province: null, location_key: "Taiwan*||", confirmed: 5, had_negative_count: false}
+        - {source_row: 5, country: Azerbaijan, province: null, location_key: "Azerbaijan||", confirmed: null, had_negative_count: true}
+
+  - name: gaps_carry_forward_but_retired_places_do_not
+    description: >
+      A place missing for a day inside its span keeps yesterday's total (flagged), a
+      blank count on a listed place keeps yesterday's total without the flag, and a
+      place is never carried past its last report.
+    model: int_location_days
+    given:
+      - input: ref('int_reports_deduped')
+        rows:
+          - {location_key: "A||", country: A, report_date: 2020-01-01, confirmed: 10, deaths: 1}
+          - {location_key: "A||", country: A, report_date: 2020-01-03, confirmed: 15, deaths: null}
+          - {location_key: "A||", country: A, report_date: 2020-01-04, confirmed: 20, deaths: 2}
+          - {location_key: "B||", country: A, report_date: 2020-01-01, confirmed: 7, deaths: 0}
+    expect:
+      rows:
+        - {location_key: "A||", report_date: 2020-01-01, confirmed: 10, deaths: 1, was_filled: false, had_blank_count: false}
+        - {location_key: "A||", report_date: 2020-01-02, confirmed: 10, deaths: 1, was_filled: true, had_blank_count: false}
+        - {location_key: "A||", report_date: 2020-01-03, confirmed: 15, deaths: 1, was_filled: false, had_blank_count: true}
+        - {location_key: "A||", report_date: 2020-01-04, confirmed: 20, deaths: 2, was_filled: false, had_blank_count: false}
+        - {location_key: "B||", report_date: 2020-01-01, confirmed: 7, deaths: 0, was_filled: false, had_blank_count: false}
+
+  - name: revisions_keep_their_negative_change
+    description: A running total that falls keeps the negative daily change and is flagged, not hidden.
+    model: fct_country_daily
+    given:
+      - input: ref('int_location_days')
+        rows:
+          - {country: A, report_date: 2021-01-01, confirmed: 100, deaths: 5, reported_confirmed: 100, was_filled: false}
+          - {country: A, report_date: 2021-01-02, confirmed: 90, deaths: 5, reported_confirmed: 90, was_filled: false}
+          - {country: A, report_date: 2021-01-03, confirmed: 95, deaths: 6, reported_confirmed: 95, was_filled: false}
+    expect:
+      rows:
+        - {report_date: 2021-01-01, new_confirmed: 100, confirmed_revised_down: null}
+        - {report_date: 2021-01-02, new_confirmed: -10, confirmed_revised_down: true}
+        - {report_date: 2021-01-03, new_confirmed: 5, confirmed_revised_down: false}

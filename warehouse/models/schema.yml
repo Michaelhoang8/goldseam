@@ -1,0 +1,97 @@
+version: 2
+
+seeds:
+  - name: country_aliases
+    description: >
+      Every old spelling of a place mapped to the name JHU settled on in its last file.
+      A province of "(none)" clears the raw province; an empty one keeps it.
+    columns:
+      - name: raw_country
+        data_tests: [not_null]
+      - name: country
+        data_tests: [not_null]
+  - name: place_kinds
+    description: Entries in the data that are not countries (ships, events).
+    columns:
+      - name: kind
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [ship, event, region]
+
+models:
+  - name: stg_daily_reports
+    description: Every raw line, typed, trimmed and renamed, with a flag for each repair.
+    columns:
+      - name: report_date
+        data_tests: [not_null]
+      - name: country
+        data_tests: [not_null]
+      - name: location_key
+        data_tests: [not_null]
+      - name: timestamp_format
+        description: Which of the files' five timestamp layouts this line used.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['m/d/yyyy h:mm', 'm/d/yy h:mm', 'iso T', 'iso seconds', 'iso minutes']
+
+  - name: int_reports_deduped
+    description: One row per place per day; the most recently updated line wins.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [report_date, location_key]
+
+  - name: int_location_days
+    description: Every place for every day of its reporting span, with gaps filled from the day before.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [report_date, location_key]
+    columns:
+      - name: confirmed
+        data_tests: [not_null, not_negative]
+      - name: deaths
+        data_tests: [not_null, not_negative]
+
+  - name: dim_country
+    description: One row per country (or ship or event) in the totals.
+    columns:
+      - name: country
+        data_tests: [unique, not_null]
+      - name: iso3
+        description: Missing only for entries that are not countries.
+      - name: kind
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [country, ship, event, region]
+
+  - name: fct_country_daily
+    description: Country totals for every day, rebuilt from place-level rows, with daily changes.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [report_date, country]
+    columns:
+      - name: country
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_country')
+                field: country
+      - name: confirmed
+        data_tests: [not_null, not_negative]
+      - name: deaths
+        data_tests: [not_null, not_negative]
+
+  - name: rec_country_daily
+    description: Our rebuilt totals beside JHU's separately published time series.
+    columns:
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['exact', 'within 1%', 'differs', 'before first report', 'only in JHU series', 'only in daily files']

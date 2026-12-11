@@ -1,0 +1,19 @@
+version: 2
+
+sources:
+  - name: raw
+    description: Text exactly as it arrived, written by goldseam/load.py.
+    schema: raw
+    tables:
+      - name: daily_reports
+        description: One row per line of every daily report file, columns renamed to canonical names via schemas.yml.
+      - name: landing_manifest
+        description: One row per landed file with its fingerprint and detected schema version.
+      - name: load_runs
+        description: One row per load run.
+      - name: time_series_confirmed
+        description: JHU's own wide time series of cumulative confirmed cases, used only to check our rebuild.
+      - name: time_series_deaths
+        description: JHU's own wide time series of cumulative deaths, used only to check our rebuild.
+      - name: uid_lookup
+        description: JHU's lookup of places to ISO codes and populations.

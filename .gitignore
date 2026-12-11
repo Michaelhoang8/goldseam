@@ -1,0 +1,11 @@
+/data/
+/site/data/
+warehouse/target/
+warehouse/logs/
+warehouse/dbt_packages/
+logs/
+__pycache__/
+.pytest_cache/
+*.pyc
+second_run.json
+warehouse/.user.yml

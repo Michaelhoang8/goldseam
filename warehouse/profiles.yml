@@ -1,0 +1,7 @@
+goldseam:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('GOLDSEAM_DB', '../data/warehouse.duckdb') }}"
+      threads: 2

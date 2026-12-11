@@ -1,0 +1,72 @@
+# Every header layout the daily report files have used, and how each column
+# maps onto the pipeline's canonical names. A file whose header is not listed
+# here is refused at load time instead of being guessed at.
+canonical:
+  - fips
+  - admin2
+  - province_state
+  - country_region
+  - last_update
+  - lat
+  - lon
+  - confirmed
+  - deaths
+  - recovered
+  - active
+  - combined_key
+  - incident_rate
+  - case_fatality_ratio
+
+versions:
+  v1:
+    note: The first files. Country and province only, no coordinates.
+    header: [Province/State, Country/Region, Last Update, Confirmed, Deaths, Recovered]
+    map:
+      Province/State: province_state
+      Country/Region: country_region
+      Last Update: last_update
+      Confirmed: confirmed
+      Deaths: deaths
+      Recovered: recovered
+  v2:
+    note: Latitude and longitude added.
+    header: [Province/State, Country/Region, Last Update, Confirmed, Deaths, Recovered, Latitude, Longitude]
+    map:
+      Province/State: province_state
+      Country/Region: country_region
+      Last Update: last_update
+      Confirmed: confirmed
+      Deaths: deaths
+      Recovered: recovered
+      Latitude: lat
+      Longitude: lon
+  v3:
+    note: Rebuilt for US county detail. Every column renamed with underscores; FIPS, Admin2, Active and Combined_Key added.
+    header: [FIPS, Admin2, Province_State, Country_Region, Last_Update, Lat, Long_, Confirmed, Deaths, Recovered, Active, Combined_Key]
+    map: &v3
+      FIPS: fips
+      Admin2: admin2
+      Province_State: province_state
+      Country_Region: country_region
+      Last_Update: last_update
+      Lat: lat
+      Long_: lon
+      Confirmed: confirmed
+      Deaths: deaths
+      Recovered: recovered
+      Active: active
+      Combined_Key: combined_key
+  v4:
+    note: Rate columns added, spelled Incidence_Rate and Case-Fatality_Ratio.
+    header: [FIPS, Admin2, Province_State, Country_Region, Last_Update, Lat, Long_, Confirmed, Deaths, Recovered, Active, Combined_Key, Incidence_Rate, Case-Fatality_Ratio]
+    map:
+      <<: *v3
+      Incidence_Rate: incident_rate
+      Case-Fatality_Ratio: case_fatality_ratio
+  v5:
+    note: Rate columns respelled Incident_Rate and Case_Fatality_Ratio.
+    header: [FIPS, Admin2, Province_State, Country_Region, Last_Update, Lat, Long_, Confirmed, Deaths, Recovered, Active, Combined_Key, Incident_Rate, Case_Fatality_Ratio]
+    map:
+      <<: *v3
+      Incident_Rate: incident_rate
+      Case_Fatality_Ratio: case_fatality_ratio

@@ -1,0 +1,734 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>goldseam — mending three years of pandemic spreadsheets</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2714%27 fill=%27%23cbd7ce%27/%3E%3Cpath d=%27M16 2 L13 9 L18 14 L14 21 L17 30%27 fill=%27none%27 stroke=%27%23b5851a%27 stroke-width=%273%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="description" content="A data pipeline that loads 1,143 hand-edited daily COVID-19 report files, repairs what broke, tests the result and shows every repair.">
+<style>
+@font-face{font-family:"Shippori";src:url(fonts/ShipporiMinchoB1-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Shippori";src:url(fonts/ShipporiMinchoB1-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Zen Kaku";src:url(fonts/ZenKakuGothicNew-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Zen Kaku";src:url(fonts/ZenKakuGothicNew-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Zen Kaku";src:url(fonts/ZenKakuGothicNew-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+
+:root{
+  --surface:#e6ebe4;      /* celadon glaze */
+  --raised:#f2f5f0;
+  --deep:#d3ddd5;
+  --hair:#b9c6bd;
+  --ink:#17211f;
+  --ink-2:#4b5855;
+  --ink-3:#6c7a76;
+  --gold:#b5851a;         /* repairs */
+  --gold-ink:#7d5a0c;     /* gold that has to be read as text */
+  --gold-lit:#d8ab3e;
+  --jade:#00866b;
+  --clay:#a3452a;
+  --serif:"Shippori",ui-serif,Georgia,serif;
+  --sans:"Zen Kaku",ui-sans-serif,system-ui,sans-serif;
+  --measure:68ch;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--surface);color:var(--ink);font:400 17px/1.6 var(--sans);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+a{color:var(--ink);text-decoration-color:var(--gold);text-underline-offset:3px;text-decoration-thickness:2px}
+a:hover{color:var(--gold-ink)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:2px}
+.wrap{max-width:1160px;margin:0 auto;padding:0 28px}
+h1,h2,h3{font-family:var(--serif);font-weight:700;letter-spacing:-.01em;margin:0}
+h2{font-size:clamp(28px,3.4vw,40px);line-height:1.15;max-width:22ch}
+h3{font-size:21px;line-height:1.3}
+p{margin:0 0 1em;max-width:var(--measure)}
+.lede{font-size:19px;color:var(--ink-2)}
+.small{font-size:14px;color:var(--ink-2)}
+.num{font-family:var(--serif);font-weight:700}
+
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,560px);gap:40px;align-items:center;padding:56px 0 24px}
+.hero h1{font-size:clamp(56px,8vw,104px);line-height:.95;letter-spacing:-.03em}
+.hero h1 .seam{color:var(--gold)}
+.hero .lede{margin-top:22px;font-size:20px;line-height:1.55;color:var(--ink)}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 26px;margin:28px 0 30px;padding:0;list-style:none}
+.facts li{border-top:1px solid var(--hair);padding-top:8px}
+.facts b{display:block;font-family:var(--serif);font-size:30px;line-height:1.1}
+.facts span{display:block;font-size:14px;line-height:1.4;color:var(--ink-2);margin-top:2px}
+.actions{display:flex;gap:14px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:999px;border:1.5px solid var(--ink);font-weight:500;text-decoration:none;font-size:15px}
+.btn.primary{background:var(--ink);color:var(--raised)}
+.btn.primary:hover{background:#2a3734;color:#fff}
+.btn:hover{border-color:var(--gold)}
+
+.bowl-wrap{position:relative;aspect-ratio:1/1;width:100%}
+#bowl{width:100%;height:100%;display:block;cursor:crosshair;touch-action:none}
+.bowl-note{display:flex;justify-content:space-between;gap:16px;align-items:center;margin-top:10px}
+.bowl-note input{flex:1;-webkit-appearance:none;appearance:none;background:transparent;height:22px}
+.bowl-note input::-webkit-slider-runnable-track{height:2px;background:var(--hair);border-radius:2px}
+.bowl-note input::-moz-range-track{height:2px;background:var(--hair);border-radius:2px}
+.bowl-note input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--ink);border:3px solid var(--gold-lit);margin-top:-8px;cursor:grab}
+.bowl-note input::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--ink);border:3px solid var(--gold-lit);cursor:grab}
+.day-card{min-height:132px;background:var(--raised);border:1px solid var(--hair);border-radius:14px;padding:14px 16px;margin-top:12px}
+.day-card h3{font-size:18px;margin-bottom:6px}
+.day-card ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:3px 18px;font-size:14px}
+.day-card li{display:flex;justify-content:space-between;border-bottom:1px dotted var(--hair)}
+.day-card li b{font-weight:700}
+.day-card li.hot b{color:var(--gold-ink)}
+
+/* seams between sections */
+.divider{display:block;width:100%;height:34px;margin:52px 0 8px}
+section{padding:8px 0 24px}
+.section-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:end;margin-bottom:28px}
+.section-head p{margin:0}
+
+/* schema shards */
+.shards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.shard{background:var(--raised);padding:18px 16px 20px;position:relative;filter:drop-shadow(0 1px 0 var(--hair))}
+.shard h3{font-size:20px}
+.shard .when{font-size:13px;color:var(--ink-2);margin:2px 0 10px}
+.shard .note{font-size:13.5px;color:var(--ink-2);line-height:1.45;margin:0 0 12px;min-height:58px}
+.cols{list-style:none;margin:0;padding:0;font-size:13.5px}
+.cols li{padding:3px 0;border-top:1px solid var(--deep);overflow-wrap:anywhere}
+.cols li.new{color:var(--gold-ink);font-weight:700}
+.cols li.renamed{color:var(--gold-ink);font-weight:700}
+.cols li small{display:block;font-weight:400;color:var(--ink-3);font-size:12px}
+.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:22px}
+.tile{border:1px solid var(--hair);border-radius:12px;padding:10px 12px}
+.tile code{font-family:var(--sans);font-weight:500;font-size:15px}
+.tile span{display:block;font-size:13px;color:var(--ink-2)}
+
+/* names */
+.name-filter{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.chip{border:1.5px solid var(--hair);background:transparent;border-radius:999px;padding:6px 14px;font:500 14px var(--sans);color:var(--ink);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--raised);border-color:var(--ink)}
+.names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px}
+.name-row{display:grid;grid-template-columns:minmax(0,1fr) 46px minmax(0,1fr);align-items:center;padding:9px 0;border-bottom:1px solid var(--deep);gap:8px}
+.name-row .from{color:var(--ink-2);overflow-wrap:anywhere}
+.name-row .from s{text-decoration-color:rgba(163,69,42,.6);text-decoration-thickness:1.5px}
+.more{margin-top:14px}
+.name-row .to{font-weight:500;overflow-wrap:anywhere}
+.name-row .to small,.name-row .from small{display:block;text-decoration:none;color:var(--ink-3);font-size:12.5px;font-weight:400}
+.name-row svg{width:46px;height:14px}
+
+/* repairs ledger */
+.ledger{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px}
+.ledger article{border-top:2px solid var(--gold);padding-top:12px}
+.ledger .num{font-size:40px;line-height:1.05;display:block;margin-bottom:6px}
+.ledger p{font-size:15px;color:var(--ink-2)}
+
+/* charts */
+.chart{position:relative;background:var(--raised);border:1px solid var(--hair);border-radius:16px;padding:18px 18px 12px}
+.chart svg{display:block;width:100%;height:auto;overflow:hidden}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--ink-2);margin:0 0 8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--raised);font-size:13.5px;line-height:1.45;padding:8px 11px;border-radius:9px;white-space:nowrap;opacity:0;transform:translate(-50%,calc(-100% - 12px));transition:opacity .12s;z-index:5}
+.tip b{font-weight:700}
+.axis text{font:12.5px var(--sans);fill:var(--ink-3)}
+.axis line,.axis path{stroke:var(--hair)}
+.grid line{stroke:var(--deep)}
+.recon-notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin-top:22px}
+.recon-notes article{padding-left:16px;border-left:2px solid var(--clay)}
+.recon-notes p{font-size:15px;color:var(--ink-2)}
+
+.explorer-bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.explorer-bar input[type=search]{font:500 16px var(--sans);padding:9px 14px;border-radius:999px;border:1.5px solid var(--hair);background:var(--raised);color:var(--ink);min-width:240px}
+.seg{display:inline-flex;border:1.5px solid var(--hair);border-radius:999px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:8px 14px;font:500 14px var(--sans);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--raised)}
+.quick{display:flex;gap:6px;flex-wrap:wrap}
+.quick button{border:0;background:transparent;font:500 14px var(--sans);color:var(--ink-2);cursor:pointer;text-decoration:underline;text-decoration-color:var(--hair);text-underline-offset:3px;padding:4px}
+.quick button:hover{color:var(--ink);text-decoration-color:var(--gold)}
+.explorer-summary{font-size:15px;color:var(--ink-2);margin:10px 0 0}
+
+/* lineage */
+.lineage{display:grid;grid-template-columns:1fr;gap:16px}
+.dag{background:var(--raised);border:1px solid var(--hair);border-radius:16px;padding:10px;overflow-x:auto}
+.dag svg{display:block;min-width:900px;width:100%;height:auto}
+.node rect{fill:var(--surface);stroke:var(--hair);stroke-width:1.2;transition:fill .15s,stroke .15s}
+.node text{font:500 13.5px var(--sans);fill:var(--ink)}
+.node text.meta{font-weight:400;font-size:12px;fill:var(--ink-3)}
+.node{cursor:pointer}
+.node:hover rect,.node.on rect{stroke:var(--gold);stroke-width:2}
+.node.sel rect{fill:var(--ink)}
+.node.sel text{fill:var(--raised)}
+.node.dim{opacity:.32}
+.edge{fill:none;stroke:var(--hair);stroke-width:1.4}
+.edge.on{stroke:var(--gold);stroke-width:2.2}
+.layer-label{font:700 13px var(--serif);fill:var(--ink-2)}
+.panel{background:var(--raised);border:1px solid var(--hair);border-radius:16px;padding:20px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:26px}
+.panel h3{margin-bottom:4px}
+.panel .rel{font-size:13px;color:var(--ink-3);margin-bottom:10px}
+.panel pre{margin:0;background:var(--ink);color:#dfe7e1;font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;padding:14px;border-radius:10px;overflow:auto;max-height:460px;white-space:pre}
+.panel ul{padding:0;margin:8px 0 0;list-style:none;font-size:13.5px}
+.panel li{padding:4px 0;border-top:1px solid var(--deep);display:flex;gap:8px;align-items:baseline}
+.ok{color:var(--jade);font-weight:700}
+.bad{color:var(--clay);font-weight:700}
+
+/* tests */
+.tests{columns:3 260px;column-gap:30px;font-size:14.5px}
+.test{break-inside:avoid;padding:6px 0;border-bottom:1px solid var(--deep);display:grid;grid-template-columns:22px minmax(0,1fr);gap:4px}
+.test span.k{display:block;color:var(--ink-3);font-size:12.5px}
+
+footer{margin-top:40px;padding:28px 0 60px;border-top:1px solid var(--hair);font-size:14px;color:var(--ink-2)}
+footer .cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px}
+.stage-row{display:flex;gap:16px;flex-wrap:wrap}
+
+.loading{padding:120px 0;text-align:center;color:var(--ink-2)}
+
+@media (max-width:980px){
+  .hero{grid-template-columns:1fr}
+  .shards,.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ledger{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .section-head,.names,.recon-notes,.lineage{grid-template-columns:1fr}
+  .panel{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:560px){
+  .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .shards,.tiles,.ledger{grid-template-columns:1fr}
+  .day-card ul{grid-template-columns:1fr}
+  footer .cols2{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<main class="wrap" id="app">
+  <div class="loading">Loading the record…</div>
+</main>
+
+<script>
+"use strict";
+const $ = (s, el = document) => el.querySelector(s);
+const fmt = n => n == null ? "–" : Math.round(n).toLocaleString("en-US");
+const pct = (x, d = 1) => (x * 100).toFixed(d) + "%";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const longDate = iso => { const [y,m,d] = iso.split("-").map(Number); return `${d} ${MONTHS[m-1]} ${y}`; };
+const CSSV = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+/* deterministic randomness so the cracks are the same on every visit */
+function rng(seed){ let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+
+/* a jagged seam as SVG path data, for section dividers */
+function seamPath(w, h, seed, steps = 26){
+  const r = rng(seed); let d = `M0 ${h/2}`;
+  for (let i = 1; i <= steps; i++){ const x = w * i / steps; const y = h/2 + (r() - .5) * h * .8; d += ` L${x.toFixed(1)} ${y.toFixed(1)}`; }
+  return d;
+}
+function divider(seed){
+  return `<svg class="divider" viewBox="0 0 1100 34" preserveAspectRatio="none" aria-hidden="true">
+    <path d="${seamPath(1100, 34, seed)}" fill="none" stroke="var(--gold)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+  </svg>`;
+}
+
+Promise.all([fetch("data/goldseam.json").then(r => r.json())]).then(([doc]) => {
+  render(doc);
+  fetch("data/countries.json").then(r => r.json()).then(c => explorer(doc, c));
+}).catch(err => { $("#app").innerHTML = `<p class="loading">The data could not be loaded (${esc(err.message)}).</p>`; });
+
+function render(doc){
+  const s = doc.stats;
+  const repairs = s.renamed_rows + s.duplicate_rows + s.value_problems + s.places_filled + s.revisions;
+  $("#app").innerHTML = `
+  <header class="hero">
+    <div>
+      <h1>gold<span class="seam">seam</span></h1>
+      <p class="lede">The most-used public record of the pandemic arrived as ${fmt(s.files)} daily spreadsheets, edited by hand, that changed shape ${s.schema_versions - 1} times along the way. This pipeline loads every one, mends what broke, tests the result and shows each repair in gold.</p>
+      <ul class="facts">
+        <li><b>${fmt(s.rows)}</b><span>rows loaded from ${fmt(s.files)} files</span></li>
+        <li><b>${fmt(repairs)}</b><span>repairs, every one recorded</span></li>
+        <li><b>${s.tests_passed}/${s.tests}</b><span>data tests passing</span></li>
+        <li><b>${s.schema_versions}</b><span>file layouts read as one</span></li>
+        <li><b>${fmt(s.countries)}</b><span>countries rebuilt day by day</span></li>
+        <li><b>${pct(s.agree_share)}</b><span>agree with JHU’s own series</span></li>
+      </ul>
+      <div class="actions">
+        <a class="btn primary" href="#record">Explore the mended record</a>
+        <a class="btn" href="#lineage">See how it’s built</a>
+        <a class="btn" href="https://github.com/Michaelhoang8/goldseam">Code on GitHub</a>
+      </div>
+    </div>
+    <div>
+      <div class="bowl-wrap"><canvas id="bowl" role="img" aria-label="A bowl whose rim holds one mark for every day from ${longDate(s.first_day)} to ${longDate(s.last_day)}. Gold marks show how many repairs each day's file needed; gold cracks mark the four days the file layout changed."></canvas></div>
+      <div class="bowl-note">
+        <label class="small" for="day">Scrub the days</label>
+        <input id="day" type="range" min="0" max="${doc.days.length - 1}" value="${doc.days.findIndex(d => d.report_date === "2020-03-22")}">
+      </div>
+      <div class="day-card" id="day-card" aria-live="polite"></div>
+    </div>
+  </header>
+
+  ${divider(11)}
+  <section id="shapes">
+    <div class="section-head">
+      <h2>One file, five shapes</h2>
+      <p>Columns were added, renamed and respelled as the project grew. Each layout is registered in <a href="https://github.com/Michaelhoang8/goldseam/blob/main/schemas.yml">schemas.yml</a> and mapped to one set of names. A file with an unknown layout stops the load instead of being guessed at.</p>
+    </div>
+    <div class="shards" id="shards"></div>
+    <h3 style="margin:34px 0 4px">Five ways of writing the time</h3>
+    <p class="small">The “last updated” column used five layouts, including two-digit years. Each is matched by its shape before it is read, so “3/22/20” never becomes the year 20.</p>
+    <div class="tiles" id="stamps"></div>
+  </section>
+
+  ${divider(23)}
+  <section id="names">
+    <div class="section-head">
+      <h2>Names that had to be mended</h2>
+      <p>The same place appears under different names: “Mainland China”, “Viet Nam”, a typo, a stray space. Every spelling is mapped to the name JHU settled on in its last file, and a test fails if a new spelling ever slips through.</p>
+    </div>
+    <div class="name-filter" id="name-filter"></div>
+    <div class="names" id="name-list"></div>
+  </section>
+
+  ${divider(37)}
+  <section id="repairs">
+    <div class="section-head">
+      <h2>Gaps, duplicates and revisions</h2>
+      <p>Beyond names and layouts, the numbers themselves needed care. Nothing is deleted quietly: each repair is counted in an audit table that this page reads.</p>
+    </div>
+    <div class="ledger">
+      <article><span class="num">${fmt(s.places_filled)}</span><h3>Missing days filled</h3><p>A place that skipped a day’s file keeps its last known total for that day, so country totals don’t dip and bounce back. Places are never carried past their last report.</p></article>
+      <article><span class="num">${fmt(s.duplicate_rows)}</span><h3>Duplicate lines dropped</h3><p>When one file lists the same place twice, the most recently updated line is kept. The others are kept aside for inspection.</p></article>
+      <article><span class="num">${fmt(s.revisions)}</span><h3>Downward revisions kept</h3><p>Sometimes a country’s running total went down after it corrected its count. Those days keep their negative change and are flagged, never smoothed away.</p></article>
+      <article><span class="num">${fmt(s.value_problems)}</span><h3>Impossible counts refused</h3><p>Negative case counts are not taken at face value. They are treated as missing, and the place’s previous total carries forward.</p></article>
+    </div>
+  </section>
+
+  ${divider(41)}
+  <section id="check">
+    <div class="section-head">
+      <h2>Checked against a second source</h2>
+      <p>JHU also published its own time series, built separately from the daily files. Rebuilt totals match it exactly on ${pct(s.exact_share)} of ${fmt(s.comparable_days)} country-days and within 1% on ${pct(s.agree_share)}. A test fails the build if that drops below 98.5% or if any country disagrees on the final day.</p>
+    </div>
+    <div class="chart" id="recon"></div>
+    <div class="recon-notes" id="recon-notes"></div>
+  </section>
+
+  ${divider(53)}
+  <section id="record">
+    <div class="section-head">
+      <h2>The mended record</h2>
+      <p>New cases reported each day, after the repairs. Gold ticks under the chart mark days a country revised its total down; the shaded band marks days where some of its places had to be carried forward.</p>
+    </div>
+    <div id="explorer"><div class="chart"><p class="small">Loading every country’s series…</p></div></div>
+  </section>
+
+  ${divider(67)}
+  <section id="lineage">
+    <div class="section-head">
+      <h2>How it’s built</h2>
+      <p>Python lands the files and loads them as text. dbt on DuckDB does every repair in SQL, layer by layer, and runs ${s.tests} tests on the way. Choose a step to read its SQL and the tests that guard it.</p>
+    </div>
+    <div class="lineage">
+      <div class="dag" id="dag"></div>
+      <aside class="panel" id="panel"></aside>
+    </div>
+  </section>
+
+  ${divider(79)}
+  <section id="tests">
+    <div class="section-head">
+      <h2>${s.tests_passed} of ${s.tests} tests passing</h2>
+      <p>Column checks, unit tests with hand-made rows, and checks against the real data. They run in GitHub Actions on every change, and this page is rebuilt only when all of them pass.</p>
+    </div>
+    <div class="tests" id="test-list"></div>
+  </section>
+
+  <footer>
+    <div class="cols2">
+      <div>
+        <p><b>Data</b>: <a href="https://github.com/CSSEGISandData/COVID-19">COVID-19 Data Repository</a> by the Center for Systems Science and Engineering at Johns Hopkins University, licensed CC BY 4.0. Reporting ended on ${longDate(s.last_day)}.</p>
+        <p>These are reported counts. They reflect how much each place tested and reported, not the true number of infections.</p>
+      </div>
+      <div>
+        <p>Built ${esc(doc.built_at.replace("T", " ").replace("+00:00", " UTC"))}.</p>
+        <div class="stage-row" id="stages"></div>
+        <p style="margin-top:10px">Type: Shippori Mincho B1 and Zen Kaku Gothic New, both under the SIL Open Font License.</p>
+      </div>
+    </div>
+  </footer>`;
+
+  bowl(doc);
+  shards(doc);
+  names(doc);
+  recon(doc);
+  dag(doc);
+  tests(doc);
+  $("#stages").innerHTML = (doc.stages || []).map(x => `<span>${esc(x.stage)} ${x.seconds.toFixed(1)}s</span>`).join("");
+}
+
+/* ---------- the bowl ---------- */
+function bowl(doc){
+  const cv = $("#bowl"), ctx = cv.getContext("2d");
+  const days = doc.days, N = days.length;
+  const slider = $("#day");
+  const changes = days.map((d, i) => d.schema_changed ? i : -1).filter(i => i >= 0);
+  const repairs = d => d.renamed_rows + d.duplicate_rows + d.value_problems + d.places_filled + d.countries_revised;
+  const maxLog = Math.max(...days.map(d => Math.log1p(repairs(d))));
+  let size = 0, sel = +slider.value, hover = -1, t0 = null, progress = reduceMotion ? 1 : 0;
+  const crackCache = {};
+
+  const angleOf = i => -Math.PI / 2 + (i + .5) / N * Math.PI * 2;
+  function crack(i, R){
+    if (crackCache[i + ":" + R]) return crackCache[i + ":" + R];
+    const r = rng(1000 + i), a0 = angleOf(i), pts = [];
+    const steps = 14;
+    let wob = 0;
+    for (let k = 0; k <= steps; k++){
+      const rr = R * (1 - k / steps * .62);
+      if (k) wob += (r() - .5) * .07;
+      pts.push([Math.cos(a0 + wob) * rr, Math.sin(a0 + wob) * rr]);
+    }
+    return crackCache[i + ":" + R] = pts;
+  }
+  /* fine crackle in the glaze: drawn once into an offscreen canvas */
+  let glaze = null;
+  function paintGlaze(R, dpr){
+    const c = document.createElement("canvas"); c.width = c.height = Math.ceil(R * 2 * dpr);
+    const g = c.getContext("2d"); g.scale(dpr, dpr); g.translate(R, R);
+    const grad = g.createRadialGradient(-R * .25, -R * .3, R * .05, 0, 0, R);
+    grad.addColorStop(0, "#f4f7f2"); grad.addColorStop(.55, "#dfe7df"); grad.addColorStop(1, "#c4d1c7");
+    g.fillStyle = grad; g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.fill();
+    g.save(); g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.clip();
+    const r = rng(7); g.strokeStyle = "rgba(60,80,72,.07)"; g.lineWidth = .8;
+    for (let k = 0; k < 140; k++){
+      let x = (r() - .5) * 2 * R, y = (r() - .5) * 2 * R; g.beginPath(); g.moveTo(x, y);
+      for (let j = 0; j < 4; j++){ x += (r() - .5) * R * .22; y += (r() - .5) * R * .22; g.lineTo(x, y); }
+      g.stroke();
+    }
+    g.restore();
+    return c;
+  }
+  function resize(){
+    const dpr = window.devicePixelRatio || 1; size = cv.clientWidth;
+    cv.width = size * dpr; cv.height = size * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    glaze = paintGlaze(size * .33, dpr); draw();
+  }
+  function draw(){
+    const c = size / 2, Rrim = size * .43, Rin = size * .33;
+    ctx.clearRect(0, 0, size, size);
+    ctx.save(); ctx.translate(c, c);
+    /* rim */
+    ctx.fillStyle = "#cbd7ce"; ctx.beginPath(); ctx.arc(0, 0, Rrim, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#aebdb3"; ctx.lineWidth = 1; ctx.stroke();
+    ctx.drawImage(glaze, -Rin, -Rin, Rin * 2, Rin * 2);
+    ctx.strokeStyle = "#aebdb3"; ctx.beginPath(); ctx.arc(0, 0, Rin, 0, Math.PI * 2); ctx.stroke();
+    /* day marks on the rim */
+    const band = Rrim - Rin - 10;
+    for (let i = 0; i < N; i++){
+      const a = angleOf(i), v = Math.log1p(repairs(days[i])) / maxLog;
+      const len = 3 + v * band * Math.min(1, progress * 1.4);
+      const x0 = Math.cos(a) * (Rin + 5), y0 = Math.sin(a) * (Rin + 5);
+      ctx.strokeStyle = i === sel ? "#17211f" : (v > 0 ? "#b5851a" : "#9fb1a5");
+      ctx.lineWidth = i === sel ? 2.4 : (i === hover ? 2 : .85);
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + Math.cos(a) * len, y0 + Math.sin(a) * len); ctx.stroke();
+    }
+    /* the chosen day: a small ink pointer outside the rim */
+    {
+      const a = angleOf(hover >= 0 ? hover : sel), R0 = Rrim + 3, R1 = Rrim + 14, w = .018;
+      ctx.fillStyle = "#17211f"; ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * R0, Math.sin(a) * R0);
+      ctx.lineTo(Math.cos(a - w) * R1, Math.sin(a - w) * R1);
+      ctx.lineTo(Math.cos(a + w) * R1, Math.sin(a + w) * R1);
+      ctx.closePath(); ctx.fill();
+    }
+    /* year boundaries */
+    ctx.font = `700 ${Math.max(11, size * .024)}px Shippori, serif`; ctx.fillStyle = "#4b5855"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    days.forEach((d, i) => {
+      if (d.report_date.endsWith("-01-01") || i === 0){
+        const a = angleOf(i) - .05, R = Rrim + size * .026;
+        ctx.fillText(d.report_date.slice(0, 4), Math.cos(a) * R, Math.sin(a) * R);
+      }
+    });
+    /* gold cracks where the layout changed */
+    changes.forEach((i, k) => {
+      const pts = crack(i, Rrim), p = Math.max(0, Math.min(1, progress * 1.6 - k * .15));
+      if (p <= 0) return;
+      const n = Math.max(2, Math.round(pts.length * p));
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
+      ctx.strokeStyle = "rgba(125,90,12,.3)"; ctx.lineWidth = 4.5; trace(pts, n);
+      ctx.strokeStyle = "#d8ab3e"; ctx.lineWidth = 2.4; trace(pts, n);
+      ctx.strokeStyle = "rgba(255,243,200,.9)"; ctx.lineWidth = 1; trace(pts, n);
+    });
+    /* centre */
+    const d = days[hover >= 0 ? hover : sel];
+    ctx.fillStyle = "#17211f"; ctx.font = `700 ${size * .062}px Shippori, serif`;
+    ctx.fillText(fmt(d.row_count), 0, -size * .03);
+    ctx.fillStyle = "#4b5855"; ctx.font = `500 ${size * .03}px "Zen Kaku", sans-serif`;
+    ctx.fillText(`rows in the ${longDate(d.report_date)} file`, 0, size * .03);
+    ctx.fillText(`layout ${d.schema_version}`, 0, size * .072);
+    ctx.restore();
+  }
+  function trace(pts, n){ ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let k = 1; k < n; k++) ctx.lineTo(pts[k][0], pts[k][1]); ctx.stroke(); }
+  function card(i){
+    const d = days[i];
+    const rows = [
+      ["Names mended", d.renamed_rows], ["Duplicates dropped", d.duplicate_rows],
+      ["Places carried forward", d.places_filled], ["Countries revised down", d.countries_revised],
+      ["Impossible counts", d.value_problems], ["Places listed", d.places],
+    ];
+    $("#day-card").innerHTML = `<h3>${longDate(d.report_date)}${d.schema_changed ? ` · <span style="color:var(--gold-ink)">new layout ${d.schema_version}</span>` : ""}</h3>
+      <ul>${rows.map(([k, v], j) => `<li class="${v && j < 5 ? "hot" : ""}"><span>${k}</span><b>${fmt(v)}</b></li>`).join("")}</ul>
+      <p class="small" style="margin:8px 0 0">Time written as ${esc(d.timestamp_formats || "–")}.</p>`;
+  }
+  function pick(ev){
+    const b = cv.getBoundingClientRect(), x = ev.clientX - b.left - b.width / 2, y = ev.clientY - b.top - b.height / 2;
+    const r = Math.hypot(x, y); if (r < b.width * .28 || r > b.width * .48) return -1;
+    let a = Math.atan2(y, x) + Math.PI / 2; if (a < 0) a += Math.PI * 2;
+    return Math.min(N - 1, Math.floor(a / (Math.PI * 2) * N));
+  }
+  cv.addEventListener("pointermove", e => { const i = pick(e); if (i !== hover){ hover = i; if (i >= 0){ card(i); } else card(sel); draw(); } });
+  cv.addEventListener("pointerleave", () => { hover = -1; card(sel); draw(); });
+  cv.addEventListener("click", e => { const i = pick(e); if (i >= 0){ sel = i; slider.value = i; card(i); draw(); } });
+  slider.addEventListener("input", () => { sel = +slider.value; card(sel); draw(); });
+  new ResizeObserver(resize).observe(cv);
+  card(sel);
+  if (!reduceMotion){
+    const step = ts => { if (t0 == null) t0 = ts; progress = Math.min(1, (ts - t0) / 1800); draw(); if (progress < 1) requestAnimationFrame(step); };
+    document.fonts.ready.then(() => requestAnimationFrame(step));
+  } else document.fonts.ready.then(draw);
+}
+
+/* ---------- shards ---------- */
+function shards(doc){
+  const shape = seed => { const r = rng(seed), j = () => (r() * 5).toFixed(1);
+    return `polygon(0 ${j()}%, ${30 + r() * 30}% 0, 100% ${j()}%, ${100 - j()}% ${50 + r() * 20}%, 100% 100%, ${40 + r() * 30}% ${100 - j()}%, 0 100%, ${j()}% 45%)`; };
+  $("#shards").innerHTML = doc.schemas.map((v, k) => `
+    <article class="shard" style="clip-path:${shape(5 + k * 13)}">
+      <h3>Layout ${v.version.slice(1)}</h3>
+      <div class="when">${longDate(v.first_day)} – ${longDate(v.last_day)}<br>${fmt(v.files)} files · ${fmt(v.rows)} rows</div>
+      <p class="note">${esc(v.note)}</p>
+      <ul class="cols">${v.columns.map(c => `<li class="${k && c.change ? c.change : ""}">${esc(c.name)}${k && c.change === "renamed" ? `<small>was ${esc(c.was)}</small>` : ""}${k && c.change === "new" ? `<small>new</small>` : ""}</li>`).join("")}</ul>
+    </article>`).join("");
+  const examples = {"m/d/yyyy h:mm": "1/22/2020 17:00", "m/d/yy h:mm": "3/22/20 23:45", "iso T": "2020-03-01T10:13:19", "iso seconds": "2021-06-02 04:24:34", "iso minutes": "2021-01-14 23:22"};
+  const counts = {}; doc.days.forEach(d => (d.timestamp_formats || "").split(", ").forEach(f => f && (counts[f] = (counts[f] || 0) + 1)));
+  $("#stamps").innerHTML = Object.entries(examples).map(([k, v]) => `<div class="tile"><code>${v}</code><span>${counts[k] || 0} file${counts[k] === 1 ? "" : "s"}</span></div>`).join("");
+}
+
+/* ---------- names ---------- */
+function names(doc){
+  const items = [
+    ...doc.names.filter(n => n.raw_country !== n.country || n.reason === "stray whitespace trimmed"),
+    ...doc.province_fixes.filter(p => p.raw_province && p.province && p.raw_province !== p.province).map(p => ({...p, isProvince: true})),
+  ];
+  const groups = [["all", "All"], ["renamed", "Renamed"], ["territory folded into its country", "Territories"], ["ship given its own name", "Ships"], ["fix", "Typos and spaces"]];
+  const groupOf = n => (n.reason === "misspelling corrected" || n.reason === "stray whitespace trimmed") ? "fix" : n.reason;
+  let current = "all", expanded = false;
+  $("#name-list").insertAdjacentHTML("afterend", `<button class="chip more" id="name-more" aria-expanded="false"></button>`);
+  $("#name-more").addEventListener("click", () => { expanded = !expanded; $("#name-more").setAttribute("aria-expanded", expanded); draw(); });
+  const arrow = `<svg viewBox="0 0 46 14" aria-hidden="true"><path d="M2 7 L12 4 L19 9 L27 5 L35 8 L43 7" fill="none" stroke="var(--gold)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+  function draw(){
+    const all = items.filter(n => current === "all" || groupOf(n) === current);
+    const list = expanded ? all : all.slice(0, 12);
+    $("#name-more").hidden = all.length <= 12;
+    $("#name-more").textContent = expanded ? "Show fewer" : `Show all ${all.length}`;
+    $("#name-list").innerHTML = list.map(n => {
+      const from = n.isProvince ? `${n.raw_province}` : (n.reason === "stray whitespace trimmed" ? `${n.raw_country} with a stray space` : n.raw_country);
+      const to = n.isProvince ? `${n.province}` : (n.province && n.reason !== "renamed" ? `${n.country}` : n.country);
+      const ctx = n.isProvince ? `province of ${n.country}` : (n.reason === "territory folded into its country" ? "now a province" : esc(n.reason));
+      return `<div class="name-row"><div class="from"><s>${esc(from)}</s><small>${fmt(n.rows)} row${n.rows === 1 ? "" : "s"} · ${longDate(n.first_day)}${n.first_day !== n.last_day ? " – " + longDate(n.last_day) : ""}</small></div>${arrow}<div class="to">${esc(to)}<small>${ctx}</small></div></div>`;
+    }).join("");
+  }
+  $("#name-filter").innerHTML = groups.map(([k, label]) => {
+    const n = k === "all" ? items.length : items.filter(i => groupOf(i) === k).length;
+    return `<button class="chip" data-k="${esc(k)}" aria-pressed="${k === current}">${label} <span style="opacity:.7">${n}</span></button>`;
+  }).join("");
+  $("#name-filter").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return; current = b.dataset.k;
+    $("#name-filter").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); draw();
+  });
+  draw();
+}
+
+/* ---------- reconciliation chart ---------- */
+function recon(doc){
+  const months = doc.recon.by_month.filter(m => m.exact + m.close + m.differs > 0);
+  const W = 1080, H = 300, m = {t: 14, r: 10, b: 34, l: 50};
+  const iw = W - m.l - m.r, ih = H - m.t - m.b, bw = iw / months.length;
+  const share = mo => { const t = mo.exact + mo.close + mo.differs; return [mo.exact / t, mo.close / t, mo.differs / t]; };
+  const lo = .8;  /* the axis starts at 80% so the small disagreements are visible; labelled below */
+  const y = v => m.t + ih - (v - lo) / (1 - lo) * ih;
+  const colors = ["var(--jade)", "var(--gold)", "var(--clay)"];
+  let bars = "";
+  months.forEach((mo, i) => {
+    const [a, b, c] = share(mo), x = m.l + i * bw + 1.5, w = Math.max(2, bw - 3);
+    let base = 0;
+    [[a, 0], [b, 1], [c, 2]].forEach(([v, k]) => {
+      const y0 = y(Math.max(base, lo)), y1 = y(Math.max(base + v, lo)); base += v;
+      if (y0 - y1 > .5) bars += `<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(0, y0 - y1 - 1).toFixed(1)}" rx="${k === 0 ? 0 : 1.5}" fill="${colors[k]}"/>`;
+    });
+    bars += `<rect class="hit" data-i="${i}" x="${(m.l + i * bw).toFixed(1)}" y="${m.t}" width="${bw.toFixed(1)}" height="${ih}" fill="transparent"/>`;
+  });
+  const ticks = [.8, .85, .9, .95, 1].map(v => `<g class="grid"><line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/></g><g class="axis"><text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${Math.round(v * 100)}%</text></g>`).join("");
+  const years = months.map((mo, i) => mo.month.endsWith("-01-01") || i === 0 ? `<g class="axis"><text x="${m.l + i * bw + 2}" y="${H - 10}">${mo.month.slice(0, 4)}</text></g>` : "").join("");
+  $("#recon").innerHTML = `
+    <div class="legend"><span><i style="background:var(--jade)"></i>Exact match</span><span><i style="background:var(--gold)"></i>Within 1%</span><span><i style="background:var(--clay)"></i>Differs</span><span>Share of country-days each month. The scale starts at 80%.</span></div>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Monthly share of country-days where rebuilt totals match JHU's series">${ticks}${bars}${years}</svg>
+    <div class="tip" id="recon-tip"></div>`;
+  const tip = $("#recon-tip"), svg = $("#recon svg");
+  svg.addEventListener("pointermove", e => {
+    const h = e.target.closest(".hit"); if (!h){ tip.style.opacity = 0; return; }
+    const mo = months[+h.dataset.i], t = mo.exact + mo.close + mo.differs, [y_, mo_] = mo.month.split("-");
+    tip.innerHTML = `<b>${MONTHS[+mo_ - 1]} ${y_}</b><br>${fmt(mo.exact)} exact · ${fmt(mo.close)} within 1% · ${fmt(mo.differs)} differ<br>${pct((mo.exact + mo.close) / t)} agree`;
+    const b = $("#recon").getBoundingClientRect(); tip.style.left = (e.clientX - b.left) + "px"; tip.style.top = (e.clientY - b.top) + "px"; tip.style.opacity = 1;
+  });
+  svg.addEventListener("pointerleave", () => tip.style.opacity = 0);
+  const ex = Object.fromEntries(doc.recon.examples.map(e => [e.country, e]));
+  $("#recon-notes").innerHTML = `
+    <article><h3>China’s “Unknown” province</h3><p>JHU later added an “Unknown” row to China in its time series, carrying deaths it could not place, and filled it in backwards. The old daily files never had that row, so from ${ex.China ? longDate(ex.China.report_date) : "April 2020"} the rebuild is a few dozen deaths lower, until both agree again.</p></article>
+    <article><h3>Early days, different clocks</h3><p>In early 2020 some countries’ series run a day ahead of the files: the Netherlands’ ${ex.Netherlands ? fmt(ex.Netherlands.jhu_confirmed) : ""} cases on ${ex.Netherlands ? longDate(ex.Netherlands.report_date) : "3 March 2020"} first appear in the next day’s file. Shifting the whole series a day makes the match worse, so the rebuild keeps the file’s own date.</p></article>`;
+}
+
+/* ---------- country explorer ---------- */
+function explorer(doc, data){
+  const first = new Date(data.first_day + "T00:00:00Z"), N = data.days;
+  const dayIso = i => new Date(first.getTime() + i * 864e5).toISOString().slice(0, 10);
+  const world = {name: "World", nc: doc.world.map(w => w.new_confirmed), nd: doc.world.map(w => w.new_deaths), fill: [], rev: [], total: [0, 0], kind: "all"};
+  world.total = [world.nc.reduce((a, b) => a + b, 0), world.nd.reduce((a, b) => a + b, 0)];
+  const all = [world, ...data.countries];
+  const byName = new Map(all.map(c => [c.name.toLowerCase(), c]));
+  let cur = world, measure = "nc";
+  $("#explorer").innerHTML = `
+    <div class="explorer-bar">
+      <input type="search" id="country" list="country-names" placeholder="Find a country" aria-label="Country" autocomplete="off">
+      <datalist id="country-names">${all.map(c => `<option value="${esc(c.name)}">`).join("")}</datalist>
+      <div class="seg" role="group" aria-label="Measure"><button data-m="nc" aria-pressed="true">Cases</button><button data-m="nd" aria-pressed="false">Deaths</button></div>
+      <div class="quick">${["World", "US", "India", "Brazil", "Canada", "Japan", "South Africa"].map(n => `<button data-n="${n}">${n}</button>`).join("")}</div>
+    </div>
+    <div class="chart"><div class="legend" id="ex-legend"></div><svg id="ex-svg" viewBox="0 0 1080 360" role="img"></svg><div class="tip" id="ex-tip"></div></div>
+    <p class="explorer-summary" id="ex-summary"></p>`;
+  const svg = $("#ex-svg"), tip = $("#ex-tip");
+  const W = 1080, H = 360, m = {t: 16, r: 14, b: 46, l: 64}, iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const x = i => m.l + (i + .5) / N * iw;
+  function avg7(a){ const o = new Array(a.length).fill(null); let s = 0; for (let i = 0; i < a.length; i++){ s += a[i]; if (i >= 7) s -= a[i - 7]; if (i >= 6) o[i] = s / 7; } return o; }
+  function niceMax(v){ if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); for (const k of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (k * p >= v) return k * p; return 10 * p; }
+  function draw(){
+    const raw = cur[measure], a = avg7(raw);
+    const top = niceMax(Math.max(1, ...a.filter(v => v != null)) * 1.08);
+    const y = v => m.t + ih - Math.max(0, Math.min(v, top)) / top * ih;
+    const label = measure === "nc" ? "new cases" : "new deaths";
+    let g = "";
+    for (let k = 0; k <= 4; k++){ const v = top * k / 4; g += `<g class="grid"><line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/></g><g class="axis"><text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${v >= 1e6 ? (v / 1e6).toFixed(v % 1e6 ? 1 : 0) + "M" : v >= 1e3 ? (v / 1e3).toFixed(v % 1e3 ? 1 : 0) + "k" : Math.round(v)}</text></g>`; }
+    for (let i = 0; i < N; i++){ const d = dayIso(i); if (d.endsWith("-01-01") || (d.endsWith("-07-01"))) g += `<g class="axis"><line x1="${x(i)}" x2="${x(i)}" y1="${m.t + ih}" y2="${m.t + ih + 5}"/><text x="${x(i)}" y="${m.t + ih + 20}" text-anchor="middle">${d.endsWith("-01-01") ? d.slice(0, 4) : "Jul"}</text></g>`; }
+    /* carried-forward days as a faint band */
+    let fill = "";
+    const fillSet = new Set(cur.fill.map(f => f[0]));
+    let run = null;
+    for (let i = 0; i <= N; i++){
+      if (fillSet.has(i) && run == null) run = i;
+      if ((!fillSet.has(i) || i === N) && run != null){ fill += `<rect x="${x(run) - iw / N / 2}" y="${m.t}" width="${Math.max(1, (i - run) * iw / N)}" height="${ih}" fill="var(--deep)"/>`; run = null; }
+    }
+    /* daily values as hairlines, 7-day average as the line */
+    let daily = "";
+    for (let i = 0; i < N; i++) if (raw[i] > 0) daily += `M${x(i).toFixed(1)} ${y(0).toFixed(1)}V${y(raw[i]).toFixed(1)}`;
+    let line = "", on = false;
+    for (let i = 0; i < N; i++){ if (a[i] == null){ on = false; continue; } line += (on ? "L" : "M") + x(i).toFixed(1) + " " + y(a[i]).toFixed(1); on = true; }
+    const revs = cur.rev.map(i => `<line x1="${x(i)}" x2="${x(i)}" y1="${m.t + ih + 26}" y2="${m.t + ih + 36}" stroke="var(--gold)" stroke-width="2" stroke-linecap="round"/>`).join("");
+    svg.innerHTML = `${fill}${g}<path d="${daily}" stroke="#a9b9ae" stroke-width="1"/><path d="${line}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>${revs}
+      <line id="ex-cross" x1="0" x2="0" y1="${m.t}" y2="${m.t + ih}" stroke="var(--ink-2)" stroke-dasharray="3 3" opacity="0"/><circle id="ex-dot" r="4.5" fill="var(--ink)" stroke="var(--raised)" stroke-width="2" opacity="0"/>`;
+    svg.setAttribute("aria-label", `Daily ${label} in ${cur.name}, with a seven-day average`);
+    $("#ex-legend").innerHTML = `<span><i style="background:var(--ink);height:3px;border-radius:2px;vertical-align:3px"></i>7-day average of ${label}</span><span><i style="background:#a9b9ae;width:2px"></i>each day</span>${cur.rev.length ? `<span><i style="background:var(--gold);width:3px"></i>revised down (${cur.rev.length})</span>` : ""}${cur.fill.length ? `<span><i style="background:var(--deep)"></i>some places carried forward</span>` : ""}`;
+    const pop = cur.population ? ` That is ${fmt(cur.total[0] / cur.population * 1e5)} reported cases per 100,000 people.` : "";
+    const chk = cur.check ? (() => { const t = cur.check.exact + cur.check["within 1%"] + cur.check.differs; return ` Its rebuilt totals agree with JHU’s series on ${pct((cur.check.exact + cur.check["within 1%"]) / t)} of ${fmt(t)} days.`; })() : "";
+    $("#ex-summary").textContent = `${cur.name}: ${fmt(cur.total[0])} reported cases and ${fmt(cur.total[1])} reported deaths by ${longDate(dayIso(N - 1))}.${pop}${chk}`;
+    svg.onpointermove = e => {
+      const b = svg.getBoundingClientRect(), px = (e.clientX - b.left) / b.width * W;
+      const i = Math.max(0, Math.min(N - 1, Math.round((px - m.l) / iw * N - .5)));
+      const v = a[i] ?? raw[i];
+      $("#ex-cross").setAttribute("x1", x(i)); $("#ex-cross").setAttribute("x2", x(i)); $("#ex-cross").setAttribute("opacity", 1);
+      $("#ex-dot").setAttribute("cx", x(i)); $("#ex-dot").setAttribute("cy", y(v)); $("#ex-dot").setAttribute("opacity", 1);
+      const filled = cur.fill.find(f => f[0] === i);
+      tip.innerHTML = `<b>${longDate(dayIso(i))}</b><br>${fmt(raw[i])} ${label} that day<br>${a[i] != null ? fmt(a[i]) + " a day, 7-day average" : ""}${cur.rev.includes(i) ? "<br>Total revised down" : ""}${filled ? `<br>${filled[1]} place${filled[1] > 1 ? "s" : ""} carried forward` : ""}`;
+      const cb = svg.parentElement.getBoundingClientRect();
+      tip.style.left = (x(i) / W * b.width + b.left - cb.left) + "px"; tip.style.top = (y(v) / H * b.height + b.top - cb.top) + "px"; tip.style.opacity = 1;
+    };
+    svg.onpointerleave = () => { tip.style.opacity = 0; $("#ex-cross").setAttribute("opacity", 0); $("#ex-dot").setAttribute("opacity", 0); };
+  }
+  function choose(name){ const c = byName.get(name.toLowerCase()); if (c){ cur = c; draw(); } }
+  $("#country").addEventListener("change", e => choose(e.target.value));
+  $("#country").addEventListener("keydown", e => { if (e.key === "Enter") choose(e.target.value); });
+  $("#explorer .quick").addEventListener("click", e => { const b = e.target.closest("button"); if (b){ $("#country").value = b.dataset.n === "World" ? "" : b.dataset.n; choose(b.dataset.n); } });
+  $("#explorer .seg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; measure = b.dataset.m; $("#explorer .seg").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); draw(); });
+  draw();
+}
+
+/* ---------- lineage ---------- */
+function dag(doc){
+  const L = doc.lineage;
+  const order = ["raw", "reference", "staging", "intermediate", "marts", "audit"];
+  const titles = {raw: "Raw files", reference: "Reference", staging: "Staging", intermediate: "Intermediate", marts: "Marts", audit: "Audit"};
+  const cols = [["raw", "reference"], ["staging"], ["intermediate"], ["marts"], ["audit"]];
+  const W = 1100, nodeW = 186, nodeH = 46, gapY = 12, colX = i => 14 + i * ((W - nodeW - 28) / (cols.length - 1));
+  const pos = {};
+  let maxY = 0;
+  const parentY = n => { const ps = L.edges.filter(e => e[1] === n.id && pos[e[0]]).map(e => pos[e[0]].y); return ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : 0; };
+  const firstOrder = ["daily_reports", "landing_manifest", "uid_lookup", "time_series_confirmed", "time_series_deaths"];
+  const rank = id => { const i = firstOrder.indexOf(id); return i < 0 ? 99 : i; };
+  cols.forEach((layers, ci) => {
+    let yy = 38;
+    layers.forEach(layer => {
+      const ns = L.nodes.filter(n => n.layer === layer);
+      ns.sort(ci === 0 ? (a, b) => rank(a.id) - rank(b.id) || a.id.localeCompare(b.id) : (a, b) => parentY(a) - parentY(b) || a.id.localeCompare(b.id));
+      ns.forEach(n => { pos[n.id] = {x: colX(ci), y: yy, n}; yy += nodeH + gapY; });
+      yy += 10;
+    });
+    maxY = Math.max(maxY, yy);
+  });
+  const H = maxY + 10;
+  const edgeD = (a, b) => { const x1 = a.x + nodeW, y1 = a.y + nodeH / 2, x2 = b.x, y2 = b.y + nodeH / 2, mx = (x1 + x2) / 2; return `M${x1} ${y1} C${mx} ${y1},${mx} ${y2},${x2} ${y2}`; };
+  const edges = L.edges.filter(([a, b]) => pos[a] && pos[b]);
+  const labels = cols.map((layers, ci) => `<text class="layer-label" x="${colX(ci)}" y="22">${layers.map(l => titles[l]).join(" & ")}</text>`).join("");
+  $("#dag").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="Pipeline steps from raw files to marts">${labels}
+    ${edges.map(([a, b], i) => `<path class="edge" data-a="${a}" data-b="${b}" d="${edgeD(pos[a], pos[b])}"/>`).join("")}
+    ${Object.values(pos).map(({x, y, n}) => `<g class="node" data-id="${esc(n.id)}" tabindex="0" role="button" aria-label="${esc(n.id)}">
+      <rect x="${x}" y="${y}" width="${nodeW}" height="${nodeH}" rx="9"/>
+      <text x="${x + 10}" y="${y + 19}">${esc(n.id.length > 24 ? n.id.slice(0, 23) + "…" : n.id)}</text>
+      <text class="meta" x="${x + 10}" y="${y + 34}">${n.rows != null ? fmt(n.rows) + " rows" : ""}${n.tests ? ` · ${n.tests} test${n.tests > 1 ? "s" : ""}` : ""}</text></g>`).join("")}</svg>`;
+  const up = id => edges.filter(e => e[1] === id).map(e => e[0]);
+  const down = id => edges.filter(e => e[0] === id).map(e => e[1]);
+  function closure(id, f, seen = new Set()){ f(id).forEach(x => { if (!seen.has(x)){ seen.add(x); closure(x, f, seen); } }); return seen; }
+  function highlight(id){
+    const rel = id ? new Set([id, ...closure(id, up), ...closure(id, down)]) : null;
+    $("#dag").querySelectorAll(".node").forEach(g => { g.classList.toggle("dim", !!rel && !rel.has(g.dataset.id)); g.classList.toggle("on", !!rel && rel.has(g.dataset.id) && g.dataset.id !== id); });
+    $("#dag").querySelectorAll(".edge").forEach(p => p.classList.toggle("on", !!rel && rel.has(p.dataset.a) && rel.has(p.dataset.b)));
+  }
+  function select(id){
+    const n = pos[id].n;
+    $("#dag").querySelectorAll(".node").forEach(g => g.classList.toggle("sel", g.dataset.id === id));
+    const ts = L.tests.filter(t => t.nodes.includes(id));
+    $("#panel").innerHTML = `<div><h3>${esc(n.id)}</h3><div class="rel">${esc(n.kind)} · ${esc(n.relation)}${n.materialized ? " · " + esc(n.materialized) : ""}${n.rows != null ? " · " + fmt(n.rows) + " rows" : ""}${n.seconds != null ? ` · built in ${n.seconds}s` : ""}</div>
+      <p class="small">${esc(n.description) || "–"}</p>
+      ${ts.length ? `<h3 style="font-size:16px;margin-top:12px">Tests</h3><ul>${ts.map(t => `<li><span class="${t.status === "pass" ? "ok" : "bad"}">${t.status === "pass" ? "✓" : "✗"}</span><span>${esc(testLabel(t))}</span></li>`).join("")}</ul>` : ""}
+      <p class="small" style="margin-top:12px">Feeds from ${up(id).map(esc).join(", ") || "nothing (a starting point)"}.<br>Feeds into ${down(id).map(esc).join(", ") || "nothing (an end point)"}.</p></div>
+      <div>${n.sql ? `<pre><code>${esc(n.sql.trim())}</code></pre>` : `<p class="small">${n.kind === "seed" ? "A hand-kept CSV file in the repository, loaded by dbt." : "Loaded by the Python loader; no SQL of its own."}</p>`}</div>`;
+  }
+  $("#dag").addEventListener("pointerover", e => { const g = e.target.closest(".node"); highlight(g ? g.dataset.id : null); });
+  $("#dag").addEventListener("pointerleave", () => highlight(null));
+  $("#dag").addEventListener("click", e => { const g = e.target.closest(".node"); if (g) select(g.dataset.id); });
+  $("#dag").addEventListener("keydown", e => { const g = e.target.closest(".node"); if (g && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); select(g.dataset.id); } });
+  $("#dag").addEventListener("focusin", e => { const g = e.target.closest(".node"); if (g) highlight(g.dataset.id); });
+  select("fct_country_daily");
+}
+
+function testLabel(t){
+  const nice = {not_null: "never empty", unique: "unique", not_negative: "never negative", accepted_values: "only allowed values", relationships: "every value exists in dim_country", unique_combination: "one row per key"};
+  if (t.kind === "unit") return `unit test: ${t.name.replaceAll("_", " ")}`;
+  const singular = {
+    every_day_landed: "every day from first to last has exactly one file",
+    raw_rows_match_manifest: "rows stored equal rows counted at load",
+    countries_use_final_names: "every country carries the name JHU settled on",
+    rebuild_agrees_with_jhu: "totals agree with JHU’s series (98.5%, and every country on the last day)",
+    granularity_switch_not_double_counted: "retired US city rows are never counted after the switch to states",
+  };
+  if (t.kind === "singular") return singular[t.name] || t.name.replaceAll("_", " ");
+  return `${t.column ? t.column + ": " : ""}${nice[t.kind] || t.kind.replaceAll("_", " ")}`;
+}
+
+function tests(doc){
+  const ts = [...doc.lineage.tests].sort((a, b) => ({singular: 0, unit: 1}[a.kind] ?? 2) - ({singular: 0, unit: 1}[b.kind] ?? 2));
+  $("#test-list").innerHTML = ts.map(t => `<div class="test"><span class="${t.status === "pass" ? "ok" : "bad"}" aria-label="${t.status}">${t.status === "pass" ? "✓" : "✗"}</span><div>${esc(testLabel(t))}<span class="k">${t.kind === "singular" ? "check on the real data" : t.kind === "unit" ? "hand-made rows" : "column check"} · ${esc(t.nodes.join(", "))}</span></div></div>`).join("");
+}
+</script>
+</body>
+</html>
