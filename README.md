@@ -77,7 +77,7 @@ GitHub (JHU CSSE)                 Python                         dbt on DuckDB
 
 ## Tests
 
-**51 checks**, and all of them pass:
+**59 checks**, and all of them pass:
 
 * **dbt data tests (29)**:
   * one row per key, never empty, never negative, allowed values, relationships;
