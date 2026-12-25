@@ -1,10 +1,10 @@
 # goldseam
 
-**The most-used public record of the pandemic was 1,143 spreadsheets, one per day, edited by hand and reshaped four times along the way. goldseam is a data pipeline that loads every one of them, repairs what broke, checks the result against a second source, and shows every repair.**
+<img src="docs/media/demo.webp" alt="The goldseam page: a bowl whose rim marks every day's repairs, the five file layouts, renamed places and a country explorer" width="100%">
 
-### [Open the console →](https://michaelhoang8.github.io/goldseam/)
+**1,143 spreadsheets, one for every day of the pandemic, typed up by hand and rearranged four times along the way. This loads every one, mends what broke, checks the result against a second source, and shows you every repair.**
 
-<img src="docs/media/demo.webp" alt="The goldseam console: a bowl whose rim marks every day's repairs, the five file layouts, renamed places, the check against JHU's series, a country explorer and the pipeline's lineage" width="100%">
+### [Look at the mended record](https://michaelhoang8.github.io/goldseam/) · [Play “Is it going up?”](https://michaelhoang8.github.io/goldseam/trend.html)
 
 The name comes from kintsugi, the craft of mending broken pottery with gold so the repair stays visible. Here the broken pot is Johns Hopkins University's daily COVID-19 reports (Jan 2020 – Mar 2023). The pipeline doesn't quietly smooth the data over. It counts each repair and draws it in gold.
 
@@ -21,6 +21,24 @@ The name comes from kintsugi, the craft of mending broken pottery with gold so t
 | Old files were **regenerated later** (the 22 Jan 2020 file lists the 2022 Winter Olympics) | Every file is fingerprinted; a changed file replaces its day whole, so reloading is always safe |
 
 The rebuilt country totals were then compared with JHU's separately published time series. They match **exactly on 97.6%** of 220,769 country-days and **within 1% on 98.9%**. On the final day, 200 of the 201 places match exactly, and the remaining one is within 1%. The console explains where the two disagree and why.
+
+## Is it going up?
+
+<img src="docs/media/trend.webp" alt="A fridge door with plastic letter magnets, a calendar of daily numbers, and a person guessing whether next week will be higher or lower" width="100%">
+
+Once the daily numbers are clean, people still misread them. Offices shut on Sunday, so Monday looks like a disaster and the weekend looks like good news. [This page](https://michaelhoang8.github.io/goldseam/trend.html) shows you four real weeks and asks what the next one does. Then it tests five common ways of reading a daily chart on the same question, 73,943 times:
+
+| Comparing | Called the next week right |
+|---|---:|
+| Today with yesterday | 53% |
+| The last 3 days with the 3 before | 61% |
+| Today with the same day last week | 67% |
+| The last 14 days with the 14 before | 71% |
+| **The last 7 days with the 7 before** | **75%** |
+
+A coin gets 50%. You can also paste in your own daily numbers (sales, visitors, support tickets) and it tells you whether this week really is up, or only moving as much as it always does. If a date could be read two ways or a line isn't a number, it says so.
+
+Weeks that ended up within 10% of the last one were left out of the test, and a rule that saw no difference counts as wrong. Epidemics climb and fall for weeks at a time, so other numbers may be harder to call. The code is in [`trend/`](trend), and `node trend/measure.mjs` works the table out again from the original file.
 
 ## Screenshots
 
@@ -76,6 +94,7 @@ GitHub (JHU CSSE)                 Python                         dbt on DuckDB
   * a corrected file replaces only its own day;
   * loading in batches equals loading at once;
   * facts about the finished warehouse.
+* **Is it going up? (8, plus a browser)**: dates and numbers read from pasted text, no rule ever sees past today, a quiet weekend is never called a fall, the table comes out the same from scratch, and a browser plays the page at computer and phone size.
 
 GitHub Actions runs the whole pipeline on every push: download, load, build, all tests, then a second run that must load nothing. The console is published to GitHub Pages only if every step passes.
 
@@ -101,4 +120,4 @@ python -m http.server -d site   # open http://localhost:8000
 
 ## Data and credits
 
-COVID-19 Data Repository by the Center for Systems Science and Engineering (CSSE) at Johns Hopkins University, [github.com/CSSEGISandData/COVID-19](https://github.com/CSSEGISandData/COVID-19), licensed CC BY 4.0. Fonts: Shippori Mincho B1 and Zen Kaku Gothic New, SIL Open Font License (licences in `site/fonts`).
+COVID-19 Data Repository by the Center for Systems Science and Engineering (CSSE) at Johns Hopkins University, [github.com/CSSEGISandData/COVID-19](https://github.com/CSSEGISandData/COVID-19), licensed CC BY 4.0. Fonts: Shippori Mincho B1 and Zen Kaku Gothic New, SIL Open Font License (licences in `site/fonts`), and Sniglet and Mali, also SIL Open Font License (in `trend/fonts`).

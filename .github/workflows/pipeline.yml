@@ -29,6 +29,19 @@ jobs:
         run: |
           python -m goldseam.run --no-export > second_run.json
           python -c "import json,sys; r=json.load(open('second_run.json')); sys.exit(0 if r['files_loaded']==0 and r['files_unchanged']==1143 else 'files reloaded on a second run')"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: "Is it going up?: tests, and the results from scratch"
+        run: |
+          node --test trend/trend.test.mjs
+          node trend/measure.mjs data/landing/reference/time_series_confirmed.csv
+          git diff --exit-code trend
+      - name: Use the page like a person would, on a computer and a phone
+        run: |
+          pip install playwright && playwright install --with-deps chromium
+          python -m http.server 8931 -d site & sleep 2
+          python trend/browser_check.py http://localhost:8931/trend.html
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:
